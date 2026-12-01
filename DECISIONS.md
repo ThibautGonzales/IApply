@@ -335,3 +335,16 @@ Cover letters are one of the main features of the app.
   `closed`, and the page opens and closes it.
 - **Mockup 10 ("States") is not a page**: it is the reference for buttons in progress, confirmations,
   messages and empty lists, applied on every page.
+
+## 2026-12-01 — A second model for the cover letters
+
+- **Two models, one provider and one key.** The scoring model (`llm_settings.model`, the former
+  only model) keeps sorting and scoring the offers, planning the Jooble searches and reading a
+  pasted offer: frequent, short tasks where a small model is enough. The letter model
+  (`llm_settings.letter_model`) writes and revises the cover letters, where quality shows.
+- **The `model` column keeps its name** (option A): a smaller migration, nothing else breaks.
+- **Default letter models**: `claude-sonnet-5-5`, `gpt-5`, `gemini-3.5-flash`, `mistral-large-latest`
+  (`PROVIDERS` in `app/llm.py`). As for the scoring model, an empty field means the default one,
+  and changing provider forgets both typed models.
+- **The "Test" button checks both models**, so a mistyped letter model shows up on the LLM page
+  rather than when a letter is written.

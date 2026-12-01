@@ -49,6 +49,18 @@
         <small class="hint">{{ i18n.t('llm.modelHelp') }}</small>
       </label>
 
+      <label class="field">
+        <span>{{ i18n.t('llm.letterModel') }}</span>
+        <input
+          type="text"
+          class="letter-model"
+          [value]="letterModel()"
+          [placeholder]="defaultLetterModel()"
+          (input)="letterModel.set($any($event.target).value)"
+        />
+        <small class="hint">{{ i18n.t('llm.letterModelHelp') }}</small>
+      </label>
+
       <div class="buttons">
         <button type="button" class="btn btn-primary save" (click)="save()" [disabled]="busy()">
           {{ i18n.t('llm.save') }}
