@@ -13,7 +13,7 @@ interface Feedback {
   detail?: string;
 }
 
-/** LLM page: the provider, the model and the API key used to score the offers. */
+/** LLM page: the provider, the API key, and the two models (scoring the offers, writing the letters). */
 @Component({
   imports: [PageHeader],
   selector: 'app-llm',
@@ -28,13 +28,18 @@ export class Llm implements OnInit {
   // Form fields. The key field always starts empty: the backend never sends the key back.
   protected readonly provider = signal('');
   protected readonly model = signal('');
+  protected readonly letterModel = signal('');
   protected readonly apiKey = signal('');
   protected readonly busy = signal(false);
   protected readonly feedback = signal<Feedback | null>(null);
 
-  /** Shown in the empty model field: the default model of the selected provider. */
-  protected readonly defaultModel = computed(
-    () => this.settings()?.providers.find((p) => p.id === this.provider())?.default_model ?? '',
+  /** The selected provider, whose default models are shown in the empty model fields. */
+  private readonly selectedProvider = computed(() =>
+    this.settings()?.providers.find((p) => p.id === this.provider()),
+  );
+  protected readonly defaultModel = computed(() => this.selectedProvider()?.default_model ?? '');
+  protected readonly defaultLetterModel = computed(
+    () => this.selectedProvider()?.default_letter_model ?? '',
   );
 
   ngOnInit(): void {
@@ -43,11 +48,13 @@ export class Llm implements OnInit {
 
   protected onProviderChange(provider: string): void {
     this.provider.set(provider);
-    this.model.set(''); // a model name of one provider means nothing to another
+    // Model names of one provider mean nothing to another.
+    this.model.set('');
+    this.letterModel.set('');
   }
 
   protected save(): void {
-    const change: LlmSettingsChange = { model: this.model() };
+    const change: LlmSettingsChange = { model: this.model(), letter_model: this.letterModel() };
     if (this.provider()) {
       change.provider = this.provider();
     }
@@ -83,11 +90,15 @@ export class Llm implements OnInit {
   private show(settings: LlmSettings): void {
     this.settings.set(settings);
     this.provider.set(settings.provider ?? '');
-    // The field stays empty when the default model is used, so the placeholder shows it.
-    const isDefault = settings.providers.some(
-      (p) => p.id === settings.provider && p.default_model === settings.model,
-    );
-    this.model.set(isDefault ? '' : (settings.model ?? ''));
+    // A field stays empty when the default model is used, so the placeholder shows it.
+    const provider = settings.providers.find((p) => p.id === settings.provider);
+    this.model.set(onlyIfTyped(settings.model, provider?.default_model));
+    this.letterModel.set(onlyIfTyped(settings.letter_model, provider?.default_letter_model));
     this.apiKey.set('');
   }
+}
+
+/** The model to show in a field: empty when it is the default one. */
+function onlyIfTyped(model: string | null, defaultModel: string | undefined): string {
+  return model === defaultModel ? '' : (model ?? '');
 }

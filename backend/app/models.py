@@ -139,7 +139,8 @@ class LlmSettings(SQLModel, table=True):
 
     id: int | None = Field(default=None, primary_key=True)
     provider: str | None = Field(default=None, max_length=50)  # a key of `llm.PROVIDERS`, e.g. "anthropic"
-    model: str | None = Field(default=None, max_length=200)  # None means the provider's default model
+    model: str | None = Field(default=None, max_length=200)  # scoring model; None means the provider's default
+    letter_model: str | None = Field(default=None, max_length=200)  # cover letter model; None: the default
 
 
 class ApplicationWithJob(SQLModel):
@@ -224,6 +225,7 @@ class LlmSettingsChange(SQLModel):
 
     provider: str | None = None
     model: str | None = None
+    letter_model: str | None = None
     api_key: str | None = None
 
 
@@ -231,12 +233,14 @@ class ProviderInfo(SQLModel):
     id: str
     label: str
     default_model: str
+    default_letter_model: str
 
 
 class LlmSettingsView(SQLModel):
     """What the LLM page receives. The key itself is never sent back, only its last 4 characters."""
 
     provider: str | None
-    model: str | None  # the model in use: the one typed, or the provider's default
+    model: str | None  # the scoring model in use: the one typed, or the provider's default
+    letter_model: str | None  # the cover letter model in use, same rule
     api_key_hint: str | None
     providers: list[ProviderInfo]

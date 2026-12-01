@@ -7,12 +7,14 @@ export interface LlmProvider {
   id: string;
   label: string;
   default_model: string;
+  default_letter_model: string;
 }
 
 /** The LLM settings, as returned by the backend `LlmSettingsView`. The key never comes back. */
 export interface LlmSettings {
   provider: string | null;
-  model: string | null;
+  model: string | null; // scoring model
+  letter_model: string | null; // cover letter model
   api_key_hint: string | null;
   providers: LlmProvider[];
 }
@@ -21,6 +23,7 @@ export interface LlmSettings {
 export interface LlmSettingsChange {
   provider?: string;
   model?: string;
+  letter_model?: string;
   api_key?: string;
 }
 

@@ -75,7 +75,7 @@ To keep costs low, the AI does not rewrite the whole letter for a change: it onl
 
 ### AI settings
 
-Choose your AI provider (OpenAI, Anthropic, Google Gemini or Mistral), paste your API key, and optionally type another model than the default one: a stronger model gives better results, a smaller one costs less. A "Test" button checks the connection. The API key stays on your computer, in a local file, and is never stored in the database.
+Choose your AI provider (OpenAI, Anthropic, Google Gemini or Mistral), paste your API key, and optionally type other models than the default ones. Two models are used: a small one sorts and scores the offers (Claude Haiku by default), a stronger one writes the cover letters (Claude Sonnet by default). A "Test" button checks the connection to both. The API key stays on your computer, in a local file, and is never stored in the database.
 
 ![The AI settings page](docs/screenshots/ai-settings.png)
 

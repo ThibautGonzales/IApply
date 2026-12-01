@@ -19,8 +19,10 @@ from app.cover_letter import (
 from app.database import get_session, is_database_reachable
 from app.llm import (
     PROVIDERS,
+    effective_letter_model,
     effective_model,
     get_chat_model,
+    get_letter_chat_model,
     get_settings,
     guess_provider,
     read_api_key,
@@ -230,7 +232,7 @@ def write_cover_letter(job_id: int, session: SessionDep) -> CoverLetter:
     except (MissingOfferTextError, MissingBackgroundError) as error:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
     try:
-        return generate_letter(session, get_chat_model(get_settings(session)), job)
+        return generate_letter(session, get_letter_chat_model(get_settings(session)), job)
     except Exception as error:  # no LLM set up, or a provider error (bad key, quota...): shown as it is
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=f"Could not write the letter: {error}"
@@ -251,7 +253,7 @@ def revise_cover_letter(job_id: int, revision: CoverLetterRevision, session: Ses
     job = get_job_or_404(session, job_id)
     get_letter_or_404(session, job)  # a letter is generated first
     try:
-        model = get_chat_model(get_settings(session))
+        model = get_letter_chat_model(get_settings(session))
         return revise_letter(session, model, job, revision.text.strip(), revision.instructions.strip())
     except Exception as error:  # no LLM set up, or a provider error (bad key, quota...): shown as it is
         raise HTTPException(
@@ -409,6 +411,7 @@ def settings_view(settings: LlmSettings) -> LlmSettingsView:
     return LlmSettingsView(
         provider=settings.provider,
         model=effective_model(settings),
+        letter_model=effective_letter_model(settings),
         api_key_hint=f"…{key[-4:]}" if key else None,
         providers=[ProviderInfo(id=provider_id, **info) for provider_id, info in PROVIDERS.items()],
     )
@@ -433,10 +436,14 @@ def change_llm_settings(change: LlmSettingsChange, session: SessionDep) -> LlmSe
         if change.provider not in PROVIDERS:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown provider")
         if change.provider != settings.provider:
-            settings.model = None  # a model name of one provider means nothing to another
+            # Model names of one provider mean nothing to another.
+            settings.model = None
+            settings.letter_model = None
         settings.provider = change.provider
     if change.model is not None:
         settings.model = change.model.strip() or None
+    if change.letter_model is not None:
+        settings.letter_model = change.letter_model.strip() or None
     session.add(settings)
     session.commit()
     session.refresh(settings)
@@ -445,9 +452,11 @@ def change_llm_settings(change: LlmSettingsChange, session: SessionDep) -> LlmSe
 
 @app.post("/llm/test")
 def test_llm_settings(session: SessionDep) -> dict[str, str]:
-    """Send a tiny prompt to check that the provider, the model and the key work together."""
+    """Send a tiny prompt to check that the provider, both models and the key work together."""
+    settings = get_settings(session)
     try:
-        get_chat_model(get_settings(session)).invoke("Just reply OK.")
+        get_chat_model(settings).invoke("Just reply OK.")
+        get_letter_chat_model(settings).invoke("Just reply OK.")
     except Exception as error:  # any provider error (bad key, unknown model, quota) is shown as it is
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=f"Could not reach the model: {error}"

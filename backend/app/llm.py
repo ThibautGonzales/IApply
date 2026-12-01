@@ -1,4 +1,7 @@
-"""The LLM chosen by the user: a provider, a model and an API key, used through LangChain.
+"""The LLM chosen by the user: a provider, two models and an API key, used through LangChain.
+
+The scoring model sorts and scores the offers (and the other small tasks); the letter model,
+a stronger one by default, writes and revises the cover letters.
 
 Same approach as MorningDevNews: one function, `get_chat_model()`, works for the four providers.
 """
@@ -13,13 +16,33 @@ from sqlmodel import Session
 
 from app.models import LlmSettings
 
-# Supported providers, each with a default model (the user can type another one).
+# Supported providers, each with a default model per use (the user can type others).
 # The keys are LangChain's provider names, passed as they are to init_chat_model().
 PROVIDERS = {
-    "openai": {"label": "OpenAI", "default_model": "gpt-5-mini", "key_param": "api_key"},
-    "anthropic": {"label": "Anthropic (Claude)", "default_model": "claude-haiku-5-5", "key_param": "api_key"},
-    "google_genai": {"label": "Google (Gemini)", "default_model": "gemini-3.5-flash-lite", "key_param": "google_api_key"},
-    "mistralai": {"label": "Mistral AI", "default_model": "mistral-small-latest", "key_param": "api_key"},
+    "openai": {
+        "label": "OpenAI",
+        "default_model": "gpt-5-mini",
+        "default_letter_model": "gpt-5",
+        "key_param": "api_key",
+    },
+    "anthropic": {
+        "label": "Anthropic (Claude)",
+        "default_model": "claude-haiku-5-5",
+        "default_letter_model": "claude-sonnet-5-5",
+        "key_param": "api_key",
+    },
+    "google_genai": {
+        "label": "Google (Gemini)",
+        "default_model": "gemini-3.5-flash-lite",
+        "default_letter_model": "gemini-3.5-flash",
+        "key_param": "google_api_key",
+    },
+    "mistralai": {
+        "label": "Mistral AI",
+        "default_model": "mistral-small-latest",
+        "default_letter_model": "mistral-large-latest",
+        "key_param": "api_key",
+    },
 }
 
 # The API key never goes to the database: it stays in a .env file of a local data folder,
@@ -67,15 +90,32 @@ def get_settings(session: Session) -> LlmSettings:
 
 
 def effective_model(settings: LlmSettings) -> str | None:
-    """The model the user typed, or the provider's default one."""
-    if settings.model:
-        return settings.model
+    """The scoring model the user typed, or the provider's default one."""
+    return settings.model or _default(settings, "default_model")
+
+
+def effective_letter_model(settings: LlmSettings) -> str | None:
+    """The letter model the user typed, or the provider's default one."""
+    return settings.letter_model or _default(settings, "default_letter_model")
+
+
+def _default(settings: LlmSettings, field: str) -> str | None:
     if settings.provider in PROVIDERS:
-        return PROVIDERS[settings.provider]["default_model"]
+        return PROVIDERS[settings.provider][field]
     return None
 
 
 def get_chat_model(settings: LlmSettings) -> BaseChatModel:
+    """The scoring model: sorts and scores the offers, plans the searches, reads a pasted offer."""
+    return _build_chat_model(settings, effective_model(settings))
+
+
+def get_letter_chat_model(settings: LlmSettings) -> BaseChatModel:
+    """The letter model: writes and revises the cover letters."""
+    return _build_chat_model(settings, effective_letter_model(settings))
+
+
+def _build_chat_model(settings: LlmSettings, model: str | None) -> BaseChatModel:
     """Build the LangChain chat model from the saved settings and the saved key."""
     api_key = read_api_key()
     if settings.provider not in PROVIDERS or not api_key:
@@ -83,7 +123,7 @@ def get_chat_model(settings: LlmSettings) -> BaseChatModel:
     key_param = PROVIDERS[settings.provider]["key_param"]
     # Bounded timeout and retries: a wrong model or a quota error fails fast instead of hanging.
     return init_chat_model(
-        effective_model(settings),
+        model,
         model_provider=settings.provider,
         timeout=60,
         max_retries=2,

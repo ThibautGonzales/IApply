@@ -34,7 +34,7 @@ def fill_profile(session, background: str = "5 ans de Python chez Michelin") -> 
 
 
 def fake_llm(monkeypatch, answer: str = LETTER) -> None:
-    monkeypatch.setattr(main, "get_chat_model", lambda settings: FakeListChatModel(responses=[answer]))
+    monkeypatch.setattr(main, "get_letter_chat_model", lambda settings: FakeListChatModel(responses=[answer]))
 
 
 # ---------- Prompt ----------
@@ -223,7 +223,7 @@ def make_letter(client, session, monkeypatch) -> JobOffer:
 def test_the_revise_route_applies_the_changes_to_the_page_text_and_saves_it(client, session, monkeypatch):
     offer = make_letter(client, session, monkeypatch)
     reviser = FakeReviser([Replacement(old="Python", new="Go"), Replacement(old="Kotlin", new="Rust")])
-    monkeypatch.setattr(main, "get_chat_model", lambda settings: reviser)
+    monkeypatch.setattr(main, "get_letter_chat_model", lambda settings: reviser)
 
     # The page sends its own text: here changed by hand ("Old" became "My") and not saved yet.
     body = {"text": "My letter about Python", "instructions": "Talk about Go instead"}
